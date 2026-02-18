@@ -99,7 +99,6 @@
       '<h2>Imagery</h2>' +
       '<div class="report-images">' +
       '<figure><img src="data:image/jpeg;base64,' + (data.original_image_b64 || '') + '" alt="Satellite image" /><figcaption>Satellite image (Mapbox)</figcaption></figure>' +
-      '<figure><img src="data:image/png;base64,' + (data.overlay_image_b64 || '') + '" alt="AI building footprint overlay" /><figcaption>AI building-footprint overlay (roof proxy)</figcaption></figure>' +
       '</div>' +
       '<h2>Area calculation</h2>' +
       '<table><tr><th>Metric</th><th>Value</th></tr>' +
