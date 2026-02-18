@@ -1,10 +1,12 @@
 """
-FastAPI app: geocode -> fetch image -> AI segment -> area -> cost -> PDF.
+FastAPI app: geocode -> fetch image -> AI segment -> area -> cost -> PDF or JSON.
 Report generation runs in a thread pool so the server stays responsive during long runs.
 """
 import asyncio
+import base64
 import os
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -14,7 +16,7 @@ _project_root = Path(__file__).resolve().parent.parent
 load_dotenv(_project_root / ".env")
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -68,8 +70,8 @@ class _ReportError(Exception):
         super().__init__(detail)
 
 
-def _generate_report_sync(req: GenerateReportRequest, token: str) -> bytes:
-    """Run the full pipeline (blocking). Returns PDF bytes or raises _ReportError/ValueError."""
+def _generate_report_sync(req: GenerateReportRequest, token: str) -> dict:
+    """Run the full pipeline (blocking). Returns report data dict or raises _ReportError/ValueError."""
     _purge_old_pdfs()
     try:
         lng, lat = mapbox_client.geocode(req.address, token)
@@ -100,18 +102,24 @@ def _generate_report_sync(req: GenerateReportRequest, token: str) -> bytes:
         complexity=req.complexity,
     )
 
-    try:
-        pdf_bytes = pdf_generator.generate_report_pdf(
-            address=req.address,
-            original_image_bytes=image_bytes,
-            overlay_image_bytes=overlay_bytes,
-            area_result=area_result,
-            cost_result=cost_result,
-        )
-    except WeasyPrintNotAvailable as e:
-        raise _ReportError(503, str(e)) from e
+    return {
+        "address": req.address,
+        "original_image_bytes": image_bytes,
+        "overlay_image_bytes": overlay_bytes,
+        "area_result": area_result,
+        "cost_result": cost_result,
+    }
 
-    return pdf_bytes
+
+def _build_report_pdf(report_data: dict) -> bytes:
+    """Build PDF bytes from report data. Raises WeasyPrintNotAvailable if system libs missing."""
+    return pdf_generator.generate_report_pdf(
+        address=report_data["address"],
+        original_image_bytes=report_data["original_image_bytes"],
+        overlay_image_bytes=report_data["overlay_image_bytes"],
+        area_result=report_data["area_result"],
+        cost_result=report_data["cost_result"],
+    )
 
 
 @app.get("/health")
@@ -128,9 +136,19 @@ async def root():
     return {"message": "RoofScope API. Use POST /generate-report or add frontend."}
 
 
-@app.post("/generate-report", response_class=Response)
+def _wants_json(request: Request) -> bool:
+    """True if client wants JSON (Accept: application/json or ?format=json)."""
+    accept = (request.headers.get("accept") or "").lower()
+    if "application/json" in accept:
+        return True
+    if request.query_params.get("format") == "json":
+        return True
+    return False
+
+
+@app.post("/generate-report")
 async def generate_report(request: Request):
-    """Geocode -> fetch image -> segment -> area -> cost -> PDF. Accepts JSON or form."""
+    """Geocode -> fetch image -> segment -> area -> cost -> JSON or PDF. Accepts JSON or form."""
     ct = (request.headers.get("content-type") or "").lower()
     if "application/x-www-form-urlencoded" in ct or "multipart/form-data" in ct:
         form = await request.form()
@@ -154,10 +172,25 @@ async def generate_report(request: Request):
 
     token = _get_mapbox_token()
     try:
-        pdf_bytes = await asyncio.to_thread(_generate_report_sync, req, token)
+        report_data = await asyncio.to_thread(_generate_report_sync, req, token)
     except _ReportError as e:
         raise HTTPException(status_code=e.status_code, detail=e.detail) from e
 
+    if _wants_json(request):
+        payload = {
+            "address": report_data["address"],
+            "generated_at": datetime.now(tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "original_image_b64": base64.b64encode(report_data["original_image_bytes"]).decode("ascii"),
+            "overlay_image_b64": base64.b64encode(report_data["overlay_image_bytes"]).decode("ascii"),
+            "area_result": report_data["area_result"],
+            "cost_result": report_data["cost_result"],
+        }
+        return JSONResponse(content=payload)
+
+    try:
+        pdf_bytes = _build_report_pdf(report_data)
+    except WeasyPrintNotAvailable as e:
+        raise HTTPException(status_code=503, detail=str(e)) from e
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",

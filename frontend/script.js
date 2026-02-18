@@ -51,24 +51,79 @@
   var pitchContainer = document.getElementById('pitch-selector');
   if (pitchContainer) renderPitchSelector(pitchContainer);
 
+  var statusMessage = status && status.querySelector('.status-message');
+
   function setStatus(message, type) {
-    status.textContent = message;
+    if (statusMessage) statusMessage.textContent = message;
     status.className = 'status ' + (type || '');
     status.hidden = !message;
   }
 
-  function showDownloadLink(url) {
-    var wrap = document.getElementById('download-link-wrap');
-    var link = document.getElementById('download-link');
-    if (wrap && link) {
-      link.href = url;
-      wrap.hidden = false;
-    }
+  function escapeHtml(s) {
+    if (s == null) return '';
+    var div = document.createElement('div');
+    div.textContent = s;
+    return div.innerHTML;
   }
 
-  function hideDownloadLink() {
-    var wrap = document.getElementById('download-link-wrap');
-    if (wrap) wrap.hidden = true;
+  function fmtNum(val) {
+    if (val == null || val === '') return '—';
+    var n = parseFloat(val);
+    if (isNaN(n)) return String(val);
+    return n.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  }
+
+  function fmtSquares(val) {
+    if (val == null || val === '') return '—';
+    var n = parseFloat(val);
+    if (isNaN(n)) return String(val);
+    return n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function renderReport(data) {
+    var container = document.getElementById('report-container');
+    if (!container) return;
+    var ar = data.area_result || {};
+    var cr = data.cost_result || {};
+    var costRows = cr.cost_rows || [];
+    var total = cr.total != null ? '$' + Number(cr.total).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—';
+    var costRowsHtml = costRows.map(function (row) {
+      return '<tr><td>' + escapeHtml(row[0]) + '</td><td>' + escapeHtml(row[1]) + '</td></tr>';
+    }).join('');
+    var html =
+      '<div class="report-block">' +
+      '<h1>RoofScope AI Analysis Report</h1>' +
+      '<p><strong>Address:</strong> ' + escapeHtml(data.address) + '</p>' +
+      '<p><strong>Generated:</strong> ' + escapeHtml(data.generated_at) + '</p>' +
+      '<p class="report-roof-summary"><strong>Estimated roof area:</strong> ' + fmtNum(ar.actual_sq_ft) + ' sq ft (' + fmtSquares(ar.actual_squares) + ' squares). With 10% waste: ' + fmtNum(ar.waste_adjusted_sq_ft) + ' sq ft.</p>' +
+      '<h2>Imagery</h2>' +
+      '<div class="report-images">' +
+      '<figure><img src="data:image/jpeg;base64,' + (data.original_image_b64 || '') + '" alt="Satellite image" /><figcaption>Satellite image (Mapbox)</figcaption></figure>' +
+      '<figure><img src="data:image/png;base64,' + (data.overlay_image_b64 || '') + '" alt="AI building footprint overlay" /><figcaption>AI building-footprint overlay (roof proxy)</figcaption></figure>' +
+      '</div>' +
+      '<h2>Area calculation</h2>' +
+      '<table><tr><th>Metric</th><th>Value</th></tr>' +
+      '<tr><td>Ground resolution</td><td>' + escapeHtml(ar.ground_resolution_m) + ' m/px</td></tr>' +
+      '<tr><td>Roof (building) pixels</td><td>' + escapeHtml(ar.roof_pixels) + '</td></tr>' +
+      '<tr><td>Pitch</td><td>' + escapeHtml(ar.pitch_ratio) + '</td></tr>' +
+      '<tr><td>Flat area (sq ft)</td><td>' + fmtNum(ar.flat_sq_ft) + '</td></tr>' +
+      '<tr><td>Pitch-adjusted area (sq ft)</td><td>' + fmtNum(ar.actual_sq_ft) + '</td></tr>' +
+      '<tr><td>Waste-adjusted area (10%) (sq ft)</td><td>' + fmtNum(ar.waste_adjusted_sq_ft) + '</td></tr>' +
+      '<tr><td>Flat area (squares)</td><td>' + fmtSquares(ar.flat_squares) + '</td></tr>' +
+      '<tr><td>Pitch-adjusted (squares)</td><td>' + fmtSquares(ar.actual_squares) + '</td></tr>' +
+      '<tr><td>Waste-adjusted (squares)</td><td>' + fmtSquares(ar.waste_adjusted_squares) + '</td></tr>' +
+      '</table>' +
+      '<p><strong>Estimated roof area:</strong> ' + fmtNum(ar.actual_sq_ft) + ' sq ft (' + fmtSquares(ar.actual_squares) + ' squares). With 10% waste: ' + fmtNum(ar.waste_adjusted_sq_ft) + ' sq ft.</p>' +
+      '<h2>Cost estimate</h2>' +
+      '<p>Sources: RSMeans 2026 data; regional multipliers applied. For planning only.</p>' +
+      '<table><tr><th>Item</th><th>Amount</th></tr>' + costRowsHtml +
+      '<tr><td><strong>Total estimate</strong></td><td>' + total + '</td></tr></table>' +
+      '<div class="report-disclaimer">AI estimate for planning only. On-site inspection required for final quote.</div>' +
+      '<div class="report-footer">Imagery © Mapbox. Analysis performed per Mapbox TOS Section 4.2</div>' +
+      '</div>';
+    container.innerHTML = html;
+    container.hidden = false;
+    container.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   form.addEventListener('submit', function (e) {
@@ -77,41 +132,39 @@
       setStatus('Open http://localhost:8000 in your browser (with the server running), then try again.', 'error');
       return;
     }
-    hideDownloadLink();
     var address = document.getElementById('address').value.trim();
     var zip_code = document.getElementById('zip_code').value.trim();
     var pitch = pitchInput.value;
     var material_type = document.getElementById('material').value;
     var complexity = document.getElementById('complexity').value || '1.0';
 
-    setStatus('Generating report — the PDF will download automatically when ready (may take 1–2 min).', 'loading');
+    setStatus('Generating report… This may take 1–2 minutes.', 'loading');
     submitBtn.disabled = true;
+    var reportContainer = document.getElementById('report-container');
+    if (reportContainer) reportContainer.hidden = true;
 
-    var f = document.createElement('form');
-    f.method = 'POST';
-    f.action = '/generate-report';
-    f.target = 'report-download-frame';
-    f.enctype = 'application/x-www-form-urlencoded';
-    f.style.display = 'none';
-    function add(name, value) {
-      var input = document.createElement('input');
-      input.type = 'hidden';
-      input.name = name;
-      input.value = value;
-      f.appendChild(input);
-    }
-    add('address', address);
-    add('zip_code', zip_code);
-    add('pitch', pitch);
-    add('material_type', material_type);
-    add('complexity', complexity);
-    document.body.appendChild(f);
-    f.submit();
-    document.body.removeChild(f);
-
-    setTimeout(function () {
-      submitBtn.disabled = false;
-      setStatus('If the download did not start, check your browser’s download bar or allow pop-ups for this site.', 'success');
-    }, 2000);
+    fetch('/generate-report', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({ address: address, zip_code: zip_code, pitch: pitch, material_type: material_type, complexity: parseFloat(complexity) || 1.0 })
+    })
+      .then(function (res) {
+        if (res.ok) return res.json();
+        return res.json().then(function (body) {
+          var msg = (body && body.detail) || res.statusText || 'Request failed';
+          throw new Error(msg);
+        }, function () {
+          throw new Error(res.statusText || 'Request failed');
+        });
+      })
+      .then(function (data) {
+        setStatus('', '');
+        submitBtn.disabled = false;
+        renderReport(data);
+      })
+      .catch(function (err) {
+        setStatus(err.message || 'Request failed. Please try again.', 'error');
+        submitBtn.disabled = false;
+      });
   });
 })();
