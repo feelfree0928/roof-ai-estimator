@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>RoofScope AI Analysis Report</title>
+  <style>
+    body { font-family: 'Segoe UI', system-ui, sans-serif; margin: 24px; color: #1a1a1a; }
+    h1 { font-size: 1.5rem; color: #0d47a1; border-bottom: 2px solid #ff9800; padding-bottom: 8px; }
+    h2 { font-size: 1.1rem; color: #1565c0; margin-top: 20px; }
+    table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+    th, td { border: 1px solid #ccc; padding: 8px 12px; text-align: left; }
+    th { background: #e3f2fd; }
+    .images { display: flex; gap: 16px; margin: 16px 0; flex-wrap: wrap; }
+    .images img { max-width: 400px; height: auto; border: 1px solid #ccc; }
+    .roof-summary { background: #e3f2fd; padding: 10px 12px; margin: 12px 0; border-left: 4px solid #1565c0; }
+.disclaimer { font-weight: bold; background: #fff3e0; padding: 12px; margin: 16px 0; border-left: 4px solid #ff9800; }
+    .footer { margin-top: 32px; padding-top: 12px; border-top: 1px solid #ccc; font-size: 0.85rem; color: #666; }
+  </style>
+</head>
+<body>
+  <h1>RoofScope AI Analysis Report</h1>
+  <p><strong>Address:</strong> {{ address }}</p>
+  <p><strong>Generated:</strong> {{ generated_at }}</p>
+  <p class="roof-summary"><strong>Estimated roof area:</strong> {{ actual_sq_ft }} sq ft ({{ actual_squares }} squares). With 10% waste: {{ waste_adjusted_sq_ft }} sq ft.</p>
+
+  <h2>Imagery</h2>
+  <div class="images">
+    <figure>
+      <img src="data:image/jpeg;base64,{{ original_image_b64 }}" alt="Satellite image" />
+      <figcaption>Satellite image (Mapbox)</figcaption>
+    </figure>
+    <figure>
+      <img src="data:image/png;base64,{{ overlay_image_b64 }}" alt="AI building footprint overlay" />
+      <figcaption>AI building-footprint overlay (roof proxy)</figcaption>
+    </figure>
+  </div>
+
+  <h2>Area calculation</h2>
+  <table>
+    <tr><th>Metric</th><th>Value</th></tr>
+    <tr><td>Ground resolution</td><td>{{ ground_resolution_m }} m/px</td></tr>
+    <tr><td>Roof (building) pixels</td><td>{{ roof_pixels }}</td></tr>
+    <tr><td>Pitch</td><td>{{ pitch }}</td></tr>
+    <tr><td>Flat area (sq ft)</td><td>{{ flat_sq_ft }}</td></tr>
+    <tr><td>Pitch-adjusted area (sq ft)</td><td>{{ actual_sq_ft }}</td></tr>
+    <tr><td>Waste-adjusted area (10%) (sq ft)</td><td>{{ waste_adjusted_sq_ft }}</td></tr>
+    <tr><td>Flat area (squares)</td><td>{{ flat_squares }}</td></tr>
+    <tr><td>Pitch-adjusted (squares)</td><td>{{ actual_squares }}</td></tr>
+    <tr><td>Waste-adjusted (squares)</td><td>{{ waste_adjusted_squares }}</td></tr>
+  </table>
+  <p><strong>Estimated roof area:</strong> {{ actual_sq_ft }} sq ft ({{ actual_squares }} squares). With 10% waste: {{ waste_adjusted_sq_ft }} sq ft.</p>
+
+  <h2>Cost estimate</h2>
+  <p>Sources: RSMeans 2026 data; regional multipliers applied. For planning only.</p>
+  <table>
+    <tr><th>Item</th><th>Amount</th></tr>
+    {{ cost_rows }}
+  </table>
+  <p><strong>Total estimate:</strong> {{ total_cost }}</p>
+
+  <div class="disclaimer">
+    AI estimate for planning only. On-site inspection required for final quote.
+  </div>
+
+  <div class="footer">
+    Imagery © Mapbox. Analysis performed per Mapbox TOS Section 4.2
+  </div>
+</body>
+</html>

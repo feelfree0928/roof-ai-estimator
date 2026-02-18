@@ -1,0 +1,11 @@
+zip_prefix,region_name,multiplier
+90,National (default),1.00
+94,California,1.18
+93,California (other),1.15
+95,California (Bay),1.22
+90,New York Metro,1.20
+10,DC/MD/VA,1.12
+75,Texas,1.05
+60,Illinois,1.08
+30,Georgia,1.04
+33,Florida,1.06

@@ -1,0 +1,15 @@
+fastapi==0.109.0
+uvicorn[standard]==0.27.0
+python-multipart==0.0.9
+# TF 2.16+ bundles Keras 3 (required for keras-hub); TF 2.15 pins Keras 2 and conflicts with keras-hub
+tensorflow>=2.16.0,<2.18
+# tensorflow-text required for Keras Hub DeepLab on Linux/macOS; no Windows wheel on PyPI (use Docker there for NN segmentation)
+keras-hub>=0.3.0
+scipy>=1.10.0
+weasyprint==60.0
+reportlab>=4.0.0
+pillow==10.2.0
+python-dotenv==1.0.0
+requests==2.31.0
+opencv-python-headless==4.9.0.80
+numpy>=1.24.0,<2.0.0

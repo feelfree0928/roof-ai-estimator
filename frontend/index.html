@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RoofScope AI Estimator</title>
+  <link rel="stylesheet" href="static/style.css" />
+</head>
+<body>
+  <div id="file-protocol-warning" style="display:none; padding:1rem; background:#ffebee; color:#c62828; text-align:center; margin:1rem;">
+    <strong>Wrong way to open this app.</strong> You must open
+    <a href="http://localhost:8000" style="color:#c62828;">http://localhost:8000</a>
+    in your browser (with the server running). Do not open the HTML file from disk (file://) or Generate report will fail with &quot;Failed to fetch&quot;.
+  </div>
+  <script>
+    (function () {
+      if (window.location.protocol === 'file:') {
+        document.getElementById('file-protocol-warning').style.display = 'block';
+        var form = document.getElementById('report-form');
+        var btn = document.getElementById('submit-btn');
+        if (form) form.style.pointerEvents = 'none';
+        if (btn) { btn.disabled = true; btn.title = 'Open http://localhost:8000 first'; }
+      }
+    })();
+  </script>
+  <header class="header">
+    <h1>RoofScope AI Estimator</h1>
+    <p class="tagline">Satellite-based roof area and cost estimate</p>
+  </header>
+
+  <main class="main">
+    <form id="report-form" class="form">
+      <div class="field">
+        <label for="address">Address</label>
+        <input id="address" name="address" type="text" required placeholder="Street, City, State ZIP" />
+      </div>
+      <div class="field">
+        <label for="zip_code">ZIP code</label>
+        <input id="zip_code" name="zip_code" type="text" required placeholder="94043" pattern="[0-9]{5}(-[0-9]{4})?" />
+      </div>
+      <div class="field">
+        <label>Roof pitch</label>
+        <div id="pitch-selector" class="pitch-selector" role="radiogroup" aria-label="Roof pitch">
+          <!-- Filled by script.js with SVGs -->
+        </div>
+        <input type="hidden" id="pitch" name="pitch" value="6:12" required />
+      </div>
+      <div class="field">
+        <label for="material">Material</label>
+        <select id="material" name="material_type">
+          <option value="asphalt">Asphalt shingle</option>
+          <option value="metal">Metal</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="complexity">Complexity</label>
+        <select id="complexity" name="complexity">
+          <option value="1.0">Standard</option>
+          <option value="1.15">Moderate (valleys, cutouts)</option>
+          <option value="1.30">High (multiple planes, steep)</option>
+        </select>
+      </div>
+      <div class="actions">
+        <button type="submit" id="submit-btn">Generate report</button>
+      </div>
+    </form>
+
+    <div id="status" class="status" aria-live="polite" hidden></div>
+    <div id="download-link-wrap" class="download-link-wrap" hidden>
+      <a id="download-link" href="#" download="roofscope_report.pdf" class="download-link">Download report (PDF)</a>
+    </div>
+    <iframe name="report-download-frame" id="report-download-frame" title="Report download" style="position:absolute;width:0;height:0;border:0;"></iframe>
+  </main>
+
+  <script src="static/script.js"></script>
+</body>
+</html>
